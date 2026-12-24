@@ -1,0 +1,56 @@
+Run the server first: go run .
+Use PowerShell in a second terminal. These are local demo credentials only.
+
+# Q1 / Q2: health, register, login
+$base = "http://127.0.0.1:8080"
+curl.exe -i "$base/health"
+$body = @{username="student";password="Practice123"} | ConvertTo-Json
+Invoke-RestMethod -Uri "$base/register" -Method Post -ContentType "application/json" -Body $body
+$login = Invoke-RestMethod -Uri "$base/login" -Method Post -ContentType "application/json" -Body $body
+$token = $login.data.access_token
+$headers = @{Authorization="Bearer $token"}
+
+# Q2: authentication (expect 401 without token, 200 with token)
+curl.exe -i "$base/tasks"
+curl.exe -i -H "Authorization: Bearer $token" "$base/verify"
+
+# Q1: CRUD (fresh server starts with tasks 1 and 2; new task has ID 3)
+curl.exe -i -H "Authorization: Bearer $token" "$base/tasks"
+$task = @{title="Practice Go"} | ConvertTo-Json
+$created = Invoke-RestMethod -Uri "$base/tasks" -Method Post -Headers $headers -ContentType "application/json" -Body $task
+$id = $created.data.id
+curl.exe -i -H "Authorization: Bearer $token" "$base/tasks/$id"
+$updated = @{title="Learn REST API"} | ConvertTo-Json
+Invoke-RestMethod -Uri "$base/tasks/$id" -Method Put -Headers $headers -ContentType "application/json" -Body $updated
+curl.exe -i -X DELETE -H "Authorization: Bearer $token" "$base/tasks/$id"
+curl.exe -i -H "Authorization: Bearer $token" "$base/tasks/$id"
+curl.exe -i -H "Authorization: Bearer $token" "$base/tasks/abc"
+# Expect 400 (PowerShell displays red error text for non-2xx)
+$empty = @{title=""} | ConvertTo-Json
+Invoke-RestMethod -Uri "$base/tasks" -Method Post -Headers $headers -ContentType "application/json" -Body $empty
+
+# Q2.4: refresh and test rotation
+$refreshBody = @{refresh_token=$login.data.refresh_token} | ConvertTo-Json
+$newLogin = Invoke-RestMethod -Uri "$base/refresh" -Method Post -ContentType "application/json" -Body $refreshBody
+$token = $newLogin.data.access_token
+curl.exe -i -H "Authorization: Bearer $token" "$base/verify"
+# Old refresh token should now fail with 401
+Invoke-RestMethod -Uri "$base/refresh" -Method Post -ContentType "application/json" -Body $refreshBody
+
+# Q2.5: normal user receives 403 on admin route
+curl.exe -i -H "Authorization: Bearer $token" "$base/admin"
+$adminBody = @{username="admin";password="AdminPractice123"} | ConvertTo-Json
+$adminLogin = Invoke-RestMethod -Uri "$base/login" -Method Post -ContentType "application/json" -Body $adminBody
+$adminToken = $adminLogin.data.access_token
+curl.exe -i -H "Authorization: Bearer $adminToken" "$base/admin"
+
+# Q5: rate limit. After previous requests expire, 5 allowed then 429.
+Start-Sleep -Seconds 11
+1..6 | ForEach-Object { curl.exe -i -H "Authorization: Bearer $token" "$base/tasks" }
+
+# Q6: metrics summary and health
+curl.exe -i -H "Authorization: Bearer $adminToken" "$base/metrics"
+curl.exe -i "$base/health"
+
+# Q7: run in project root (server need not be running)
+go test ./...

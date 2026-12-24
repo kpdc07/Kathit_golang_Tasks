@@ -1,0 +1,63 @@
+Verification (Go 1.23.2 on Linux)
+
+The original project's Go 1.27.3 and three authentication dependencies are retained. The full application could not be compiled here: the installed Go version is older, and the network does not permit toolchain or dependency downloads. No full authentication or integrated server test is claimed.
+
+The dependency-free packages and middleware files were tested using a temporary copy with a Go 1.23.2 module file (the delivered go.mod is unchanged). `go test -race` and `go vet` passed for these components. The standalone Realm 1 server was also run and tested over HTTP.
+
+Realm 1 live tests:
+GET /tasks 200
+POST /tasks 201
+GET /tasks/3 200
+PUT /tasks/3 200
+DELETE /tasks/3 200
+GET /tasks/3 404
+POST /tasks with empty title 400
+GET /tasks/abc 400
+All returned the expected JSON envelope.
+
+Other test output:
+go version go1.23.2 linux/amd64
+?   	golang-task1/models	[no test files]
+?   	golang-task1/repositories	[no test files]
+?   	golang-task1/examples/realm1	[no test files]
+?   	golang-task1/examples/realm3/q3_1	[no test files]
+?   	golang-task1/examples/realm4/q4_1	[no test files]
+?   	golang-task1/examples/realm4/q4_2	[no test files]
+?   	golang-task1/examples/realm4/q4_3	[no test files]
+?   	golang-task1/examples/realm4/q4_4	[no test files]
+?   	golang-task1/examples/realm4/q4_5	[no test files]
+ok  	golang-task1/services	1.072s
+ok  	golang-task1/handlers	1.109s
+ok  	command-line-arguments	1.013s
+=== examples/realm3/q3_1 ===
+Email to student@example.com: Task created
+SMS to 0000000000: Task created
+=== examples/realm4/q4_1 ===
+Error: context deadline exceeded
+=== examples/realm4/q4_2 ===
+Working...
+Working...
+Working...
+Worker stopped: context canceled
+Main finished
+=== examples/realm4/q4_3 ===
+First channel: Result A
+Second channel: Result B
+Timed out
+=== examples/realm4/q4_4 ===
+Worker 2 processing job 3
+Worker 1 processing job 2
+Worker 3 processing job 1
+Worker 1 finished job 2
+Worker 3 finished job 1
+Worker 2 finished job 3
+Worker 2 processing job 6
+Worker 3 processing job 5
+Worker 1 processing job 4
+Worker 1 finished job 4
+Worker 2 finished job 6
+Worker 3 finished job 5
+All jobs completed
+=== examples/realm4/q4_5 ===
+Mutex counter: 500
+Channel counter: 500
